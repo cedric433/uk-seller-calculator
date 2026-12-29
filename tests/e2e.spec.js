@@ -3,7 +3,7 @@ const AxeBuilder = require("@axe-core/playwright").default;
 
 test("built-in calculator checks all pass", async ({ page }) => {
   await page.goto("/tests.html");
-  await expect(page.locator("#out li")).toHaveCount(12);
+  await expect(page.locator("#out li")).toHaveCount(15);
   await expect(page.locator("#out li", { hasText: "FAIL" })).toHaveCount(0);
 });
 
@@ -78,15 +78,19 @@ test("quantity and category selections recalculate every calculator page", async
     await expect(page.locator("#ebay-fee-input")).toHaveValue("6.9");
     await expect(page.locator("#platformCards .platform-result").filter({ hasText: "eBay UK (business)" })).toContainText("Final value fee (6.9%)");
     await page.fill("#qty", "2");
+    const ebayResult = page.locator(".platform-result", { hasText: "eBay UK (business)" });
+    await ebayResult.locator(".fee-details summary").click();
+    await expect(ebayResult.locator(".fee-list li").filter({ hasText: "Per-order fee" })).toContainText("£0.40");
     const vintedResult = page.locator(".platform-result", { hasText: "Vinted UK" });
     await expect(vintedResult).toContainText("£43.50");
     await expect(vintedResult.locator(".profit-details summary")).toHaveText("Profit breakdown");
     await vintedResult.locator(".profit-details summary").click();
     const breakdownRows = vintedResult.locator(".profit-breakdown .result-row");
-    await expect(breakdownRows).toHaveCount(3);
+    await expect(breakdownRows).toHaveCount(4);
     await expect(breakdownRows.nth(0)).toContainText("Revenue£63.00");
-    await expect(breakdownRows.nth(1)).toContainText("Total costs£19.50");
-    await expect(breakdownRows.nth(2)).toContainText("Total profit£43.50");
+    await expect(breakdownRows.nth(1)).toContainText("Fees£0.00");
+    await expect(breakdownRows.nth(2)).toContainText("Costs£19.50");
+    await expect(breakdownRows.nth(3)).toContainText("Net profit£43.50");
   }
 });
 

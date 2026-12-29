@@ -22,8 +22,8 @@ jobs:
         run: |
           if [ "$MONITOR_OUTCOME" = "success" ]; then
             echo "## Fee source monitor" >> "$GITHUB_STEP_SUMMARY"
-            echo "All checked platform fee assumptions matched their published sources." >> "$GITHUB_STEP_SUMMARY"
+            echo "No fee assertion failed. Any unavailable, blocked, or empty sources are marked inconclusive with a warning and should be checked manually." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## Fee source monitor needs review" >> "$GITHUB_STEP_SUMMARY"
-            echo "At least one source was inaccessible or failed its fee assertion. Open the failed platform test and source URL in the job log. If access was blocked, verify manually; do not infer a rate change. If a published rate changed, update fees.js, its verifiedOn date, and the monitor expectation." >> "$GITHUB_STEP_SUMMARY"
+            echo "At least one accessible source did not match its fee assertion. Review the failed platform test and source manually; update fees.js, its verifiedOn date, and the monitor expectation only if a published rate changed." >> "$GITHUB_STEP_SUMMARY"
           fi

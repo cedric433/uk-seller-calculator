@@ -1,16 +1,56 @@
 const { test, expect } = require("@playwright/test");
 
-async function readSource(page, platform, url) {
-  const response = await page.goto(url);
-  expect(response && response.ok(), `${platform} source ${url} could not be checked (HTTP ${response ? response.status() : "no response"}). Review the source manually; an inaccessible page is not evidence that rates changed.`).toBeTruthy();
-  const text = await page.locator("body").innerText();
+const BLOCKED_SOURCE_PATTERN = /please verify yourself|captcha|robot check|cloudflare|just a moment|security check|access denied|checking your browser/i;
+const EDGE_HEADERS = ["cf-ray", "x-amz-cf-id", "x-cache", "x-served-by", "via"];
 
-  if (/please verify yourself|captcha|robot check|cloudflare|just a moment|security check|access denied|checking your browser/i.test(text)) {
-    console.log(`::warning title=Bot Protection (${platform})::${platform} blocked automated access at ${url}. Review rates manually.`);
-    return null;
+function finalUrl(page, requestedUrl) {
+  const currentUrl = page.url();
+  const url = currentUrl && currentUrl !== "about:blank" ? currentUrl : requestedUrl;
+  return url ? url.split(/[?#]/, 1)[0] : "unavailable";
+}
+
+function blockedSource(page, platform, response, reason, requestedUrl) {
+  const headers = response ? response.headers() : {};
+  const edgeHeaderName = EDGE_HEADERS.find((name) => headers[name]);
+  const diagnostics = {
+    platform,
+    reason,
+    finalUrl: finalUrl(page, requestedUrl),
+    status: response ? response.status() : "unavailable",
+    ...(edgeHeaderName ? { edgeHeader: `${edgeHeaderName}: ${headers[edgeHeaderName].slice(0, 160)}` } : {})
+  };
+  const message = Object.entries(diagnostics).map(([key, value]) => `${key}=${value}`).join("; ");
+  const escapeAnnotation = (value) => String(value)
+    .replace(/%/g, "%25")
+    .replace(/\r/g, "%0D")
+    .replace(/\n/g, "%0A")
+    .replace(/:/g, "%3A")
+    .replace(/,/g, "%2C");
+
+  console.log(`[fee-monitor] ${message}`);
+  console.log(`::warning title=Fee source inconclusive (${escapeAnnotation(platform)})::${escapeAnnotation(message)}`);
+  return null;
+}
+
+async function readSource(page, platform, url) {
+  let response;
+  try {
+    response = await page.goto(url);
+  } catch {
+    return blockedSource(page, platform, null, "navigation failed", url);
+  }
+  if (!response || !response.ok()) {
+    return blockedSource(page, platform, response, "source returned an unsuccessful response");
   }
 
-  expect(text.trim(), `${platform} source ${url} returned an empty page. Review the source manually; an empty response is not evidence that rates changed.`).not.toBe("");
+  const text = await page.locator("body").innerText();
+
+  if (!text.trim()) {
+    return blockedSource(page, platform, response, "source returned an empty body");
+  }
+  if (BLOCKED_SOURCE_PATTERN.test(text)) {
+    return blockedSource(page, platform, response, "verification or anti-bot page detected");
+  }
   return text;
 }
 
@@ -54,4 +94,24 @@ test("Vinted price list identifies buyer transaction fees and optional seller se
   if (!text) return;
   expect(text, `Vinted source ${url} no longer describes the buyer-paid transaction fee. Review the current fee schedule and update fees.js and this monitor if the model changed.`).toContain("mandatory platform fee paid at checkout");
   expect(text, `Vinted source ${url} no longer describes seller services as optional. Review the current fee schedule and update fees.js and this monitor if the model changed.`).toContain("Sellers can improve the visibility of items by opting for the following services");
+});
+
+test("blocked, verification, and empty sources are inconclusive", async ({ page }) => {
+  const samples = [
+    { path: "/fee-monitor-blocked", status: 403, body: "Access denied" },
+    { path: "/fee-monitor-verification", status: 200, body: "Please verify yourself before continuing" },
+    { path: "/fee-monitor-empty", status: 200, body: "" }
+  ];
+
+  for (const sample of samples) {
+    const url = `https://www.vinted.co.uk${sample.path}`;
+    await page.route(url, (route) => route.fulfill({
+      status: sample.status,
+      contentType: "text/html",
+      headers: sample.status === 403 ? { "cf-ray": "test-edge-id" } : {},
+      body: sample.body
+    }));
+    expect(await readSource(page, "Vinted UK test", url)).toBeNull();
+    await page.unroute(url);
+  }
 });

@@ -108,10 +108,11 @@
     var breakdown = node("div", "profit-breakdown");
     [
       ["Revenue", gbp(x.revenue), "font-bold"],
-      ["Total costs", gbp(x.f.total + x.itemCost + x.shippingCost + x.packagingCost), ""],
-      ["Total profit", gbp(x.profit), "text-blue"]
+      ["Fees", gbp(x.f.total), ""],
+      ["Costs", gbp(x.itemCost + x.shippingCost + x.packagingCost), ""],
+      ["Net profit", gbp(x.profit), "text-blue"]
     ].forEach(function (line, index) {
-      var row = node("div", "result-row" + (index === 2 ? " highlight" : ""));
+      var row = node("div", "result-row" + (index === 3 ? " highlight" : ""));
       row.appendChild(node("span", "row-label", line[0]));
       row.appendChild(node("span", "row-value " + line[2], line[1]));
       breakdown.appendChild(row);
