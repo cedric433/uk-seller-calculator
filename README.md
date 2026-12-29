@@ -1,5 +1,8 @@
 # UK Seller Profit Calculator
 
+## Parked / As-is
+This calculator is parked as-is: no active feature work or automated fee-monitor schedules. Check live rates manually before relying on estimates.
+
 Shows what UK sellers keep after fees on eBay, Etsy, Depop and Vinted. Live site: https://marginhatch.com/
 
 ## What it does
@@ -20,7 +23,7 @@ Rates live in `fees.js`. Percentage fees apply to item price plus postage charge
 Edit rates in `fees.js` after checking the linked platform source. Set that platform's `verifiedOn` date to the day you checked it; leave it `null` when the assumptions have not been verified. Update the matching source assertion in `tests/monitor.spec.js` when published rates change, then check `tests.html`.
 
 ## Automated checks
-Every pull request and push to `main` runs HTML validation on all calculator pages, ESLint, and the Playwright end-to-end suite in Chromium (including the accessibility scan). A separate weekly workflow checks published eBay, Etsy, and Vinted fee sources and summarizes failures with the affected test and suggested review steps. A source blocked by anti-bot protection is reported as unavailable, not as a rate change. Depop is not included because its linked Help Centre does not publish a verifiable fee schedule; its fee assumptions remain unverified. These checks are defined in `.github/workflows/`.
+Every pull request and push to `main` runs HTML validation on all calculator pages, ESLint, and the Playwright end-to-end suite in Chromium (including the accessibility scan). The fee-source monitor is available for manual runs via `workflow_dispatch`; scheduled runs are paused. A source blocked by anti-bot protection is reported as unavailable, not as a rate change. Depop is not included because its linked Help Centre does not publish a verifiable fee schedule; its fee assumptions remain unverified. These checks are defined in `.github/workflows/`.
 
 To run locally: `npm ci`, then `npm run lint` and `npm test`. Run the live source checks separately with `npm run test:monitor`.
 
